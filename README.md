@@ -3,7 +3,7 @@
   <h1>Tube Pilot</h1>
   <p><strong>See how a YouTube upload performed in its first 24 hours.</strong></p>
   <p>Windows desktop · Python 3.13 · Read-only YouTube access · Optional local AI</p>
-  <p><a href="#quick-start">Quick start</a> · <a href="./GUIDE.md">User guide</a> · <a href="./SECURITY.md">Privacy & security</a> · <a href="./CHANGELOG.md">Changes</a></p>
+  <p><a href="https://github.com/adnan62519/TubePilot/releases/latest/download/Tube-Pilot-Setup.exe"><strong>Download for Windows</strong></a> · <a href="#install">Install</a> · <a href="./GUIDE.md">User guide</a> · <a href="./SECURITY.md">Privacy & security</a> · <a href="./CHANGELOG.md">Changes</a></p>
 </div>
 
 ![First-day video review with fictional data](first-day.png)
@@ -28,7 +28,15 @@ Tube Pilot records public video counters at 1, 6 and 24 hours after publication.
 
 </details>
 
-## Quick start
+## Install
+
+1. **[Download Tube-Pilot-Setup.exe](https://github.com/adnan62519/TubePilot/releases/latest/download/Tube-Pilot-Setup.exe)** and open it. Python is not needed.
+2. Windows may warn that the publisher is unknown because the installer is not code-signed. If you downloaded it from this repository, choose **More info → Run anyway**.
+3. Select **Install**, then **Open Tube Pilot**.
+
+Requires 64-bit Windows 10 (1703 or newer) or Windows 11. Every version and its SHA-256 checksum is on the [releases page](https://github.com/adnan62519/TubePilot/releases). GitHub Actions builds each installer from this source code.
+
+## Run from source
 
 Use Windows x64 with Python 3.13 and Tcl/Tk. Download the source, extract it and open **Command Prompt** in the project directory.
 
@@ -38,6 +46,8 @@ call .venv\Scripts\activate.bat
 python -m pip install -r requirements.txt
 python app.py
 ```
+
+## First steps
 
 1. Explore **First 24 hours** in demo mode.
 2. To connect a channel, enable YouTube Data API v3 and YouTube Analytics API in your Google Cloud project. Create a Desktop OAuth client and choose its JSON file in **Connect channel**. [Detailed setup in Roman Urdu](GUIDE.md#pehli-baar-ka-setup).
