@@ -7,9 +7,9 @@ Contact the repository owner privately. Include the affected version, what you o
 ## Access and storage
 
 - The app requests YouTube read-only and Analytics read-only scopes. Google sign-in opens in your browser and uses a loopback callback.
-- Windows DPAPI protects credentials, first-day records and backup files. Other records in the local SQLite database and exported text and CSV files can be readable. Protect your Windows account and exports.
-- One channel is supported per Windows profile. Use **Reconnect** to renew access. **Disconnect & erase** clears the local app history and automatic backup. It does not delete your external exports. Revoke consent separately through [Google Account connections](https://myaccount.google.com/connections).
-- The optional coach sends the chosen report and question to Ollama on the same computer. Use a downloaded local model if that information must stay on the device.
+- Windows DPAPI encrypts credentials, settings, channel details, analytics, briefs, first-day records and backup files. Snapshot times, lifetime view counts and subscriber totals stay unencrypted, and so do exported text and CSV files. Any program running under your Windows account can decrypt the data, so protect that account and your exports.
+- One channel is supported per Windows profile. Use **Reconnect** to renew access. **Disconnect & erase** revokes the app's Google access and clears the local app history and automatic backup. It does not delete your external exports. If Google cannot be reached, local data is still erased and the app asks you to revoke consent through [Google Account connections](https://myaccount.google.com/connections).
+- The optional coach sends the chosen report and question to Ollama on the same computer. Ollama cloud models are refused because they would send that information off the device.
 - The Windows builds are unsigned. Review the source and build locally if you need to verify the build process.
 
 ## Before sharing a change

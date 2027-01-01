@@ -108,6 +108,23 @@ class ReviewTest(unittest.TestCase):
         backups.restore(backups.path())
         self.assertEqual(fd.read(),self.items)
 
+    def test_backup_reports_stay_encrypted(self):
+        day=str(e.date.today())
+        e.put(channel=self.channel)
+        e.save_report(day,"PlainMarker")
+        backups.save(backups.path())
+        with e.database() as db:db.execute("DELETE FROM reports")
+        backups.restore(backups.path())
+        self.assertEqual(e.reports(),{day:"PlainMarker"})
+        self.assertNotIn(b"PlainMarker",(e.ROOT/"channel.db").read_bytes())
+
+    def test_partial_data_keeps_backup(self):
+        self.addCleanup(e.unreadable.clear)
+        backups.path().write_bytes(b"last good copy")
+        e.unreadable.add("report 2026-12-01")
+        with self.assertRaises(ValueError):backups.daily()
+        self.assertEqual(backups.path().read_bytes(),b"last good copy")
+
     def test_reconnect_keeps_reports(self):
         from google_auth_oauthlib.flow import InstalledAppFlow
         account=json.dumps(dict(client_id="mock",client_secret="local")).encode()

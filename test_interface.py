@@ -1,6 +1,8 @@
 """Offline desktop interaction checks with a disposable local profile."""
 import tempfile
+import time
 import unittest
+from unittest.mock import patch
 import tkinter as tk
 from tkinter import ttk
 import app
@@ -75,3 +77,24 @@ class InterfaceTest(unittest.TestCase):
             a.update()
         self.assertFalse(self.errors,self.errors)
 
+    def test_disconnect(self):
+        a=self.win
+        e.put(auth="fixture",channel=dict(name="Offline test",uploads=7,subs=None,views=1400),attempt=int(time.time()))
+        backup=e.ROOT/"daily-backup.tpb"
+        backup.write_bytes(b"fixture")
+        a.render(5)
+        a.update()
+        with patch.object(app.messagebox,"askyesno",return_value=True),patch.object(app.messagebox,"showwarning") as warning,\
+             patch.object(app.monitor,"startup") as startup,patch.object(e,"revoke",return_value=False):
+            self.click("Disconnect & erase")
+            limit=time.time()+10
+            while a.busy and time.time()<limit:
+                a.update()
+                time.sleep(.02)
+        startup.assert_called_once_with(False)
+        warning.assert_called_once()
+        self.assertIsNone(e.get("auth"))
+        self.assertIsNone(a.channel)
+        self.assertFalse(backup.exists())
+        self.assertEqual(a.page,0)
+        self.assertFalse(self.errors,self.errors)

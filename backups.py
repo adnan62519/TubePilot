@@ -12,15 +12,18 @@ def save(file):
     channel=e.get("channel")
     if not channel: raise ValueError("Connect a channel first")
     with e.database() as db:
-        payload=dict(version=1,channel=channel["id"],reviews=firstday.read(),
-            reports=db.execute("SELECT day,body FROM reports").fetchall(),
-            history=db.execute("SELECT * FROM history").fetchall())
+        history=db.execute("SELECT * FROM history").fetchall()
+    payload=dict(version=1,channel=channel["id"],reviews=firstday.read(),
+                 reports=list(e.reports().items()),history=history)
     target=e.Path(file)
     temp=target.with_suffix(".tpb.tmp")
     temp.write_bytes(e.protect(json.dumps(payload).encode()))
     temp.replace(target)
 
 def daily():
+    if e.unreadable:
+        # Keep the last good backup instead of replacing it with partial data.
+        raise ValueError("Some records cannot be read")
     if e.get("backup_day")!=str(date.today()) or not path().is_file():
         save(path())
         e.put(backup_day=str(date.today()),backup_error=False)
@@ -42,9 +45,9 @@ def restore(file):
     with e.database() as db:
         cutoff=str(date.today()-28*e.DAY)
         db.executemany("INSERT OR IGNORE INTO reports VALUES(?,?)",
-                       [r for r in payload["reports"] if r[0]>=cutoff])
+                       [(day,e.seal("report/"+day,body)) for day,body in payload["reports"] if day>=cutoff])
         db.executemany("INSERT OR IGNORE INTO history VALUES(?,?,?)",
                        [r for r in payload["history"] if r[0]>=now-29*86400])
         values=dict(first_day=e.protect(json.dumps(items).encode()).hex(),
                     next_checkpoint=firstday.next_check(items,now))
-        db.executemany("REPLACE INTO kv VALUES(?,?)",[(k,json.dumps(v)) for k,v in values.items()])
+        db.executemany("REPLACE INTO kv VALUES(?,?)",[(k,e.seal("kv/"+k,json.dumps(v))) for k,v in values.items()])

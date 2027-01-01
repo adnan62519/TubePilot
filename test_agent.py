@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -69,6 +70,84 @@ class AgentTest(unittest.TestCase):
         with monitor.lock("test") as one,monitor.lock("test") as two:
             self.assertTrue(one)
             self.assertFalse(two)
+
+class SecurityTest(unittest.TestCase):
+    setUp=AgentTest.setUp
+
+    def raw(self):
+        return (e.ROOT/"channel.db").read_bytes()
+
+    def test_encrypted_at_rest(self):
+        e.put(channel=dict(name="PlainMarker"))
+        e.save_report("2026-01-01","PlainMarker body")
+        self.assertNotIn(b"PlainMarker",self.raw())
+        self.assertEqual(e.get("channel")["name"],"PlainMarker")
+        self.assertEqual(e.reports(),{"2026-01-01":"PlainMarker body"})
+
+    def test_upgrade(self):
+        db=sqlite3.connect(e.ROOT/"channel.db")
+        db.executescript("""CREATE TABLE kv(k TEXT PRIMARY KEY,v BLOB);
+            CREATE TABLE history(t INTEGER PRIMARY KEY,views INTEGER,subs INTEGER);
+            CREATE TABLE reports(day TEXT PRIMARY KEY,body TEXT);
+            INSERT INTO kv VALUES('channel','{"name": "PlainMarker"}');
+            INSERT INTO history VALUES(5,10,NULL);
+            INSERT INTO reports VALUES('2026-01-01','PlainMarker body');""")
+        db.close()
+        self.assertEqual(e.get("channel"),{"name":"PlainMarker"})
+        self.assertEqual(e.reports(),{"2026-01-01":"PlainMarker body"})
+        with e.database() as db:
+            self.assertEqual(db.execute("SELECT * FROM history").fetchall(),[(5,10,None)])
+        self.assertNotIn(b"PlainMarker",self.raw())
+
+    def test_tampering(self):
+        self.addCleanup(e.unreadable.clear)
+        e.put(a=1,b=2)
+        with e.database() as db:
+            db.execute("UPDATE kv SET v=(SELECT v FROM kv WHERE k='a') WHERE k='b'")
+            db.execute("UPDATE kv SET v='1' WHERE k='a'")
+        self.assertIsNone(e.get("a"))
+        self.assertIsNone(e.get("b"))
+        self.assertEqual(e.unreadable,{"a","b"})
+
+    def test_settings(self):
+        e.put(settings=dict(interval=0,hour=99,threshold="x",language="?",model="gpt-oss:120b-cloud"))
+        self.assertEqual(e.prefs(),e.DEFAULT)
+        self.assertTrue(e.local_model("hf.co/user/model:Q4_K_M"))
+        for bad in ("","a b","../x","qwen3:cloud"):
+            self.assertFalse(e.local_model(bad),bad)
+
+    def test_client_file(self):
+        path=e.ROOT/"client.json"
+        for body in ("[]","{}",'{"web":{}}','{"installed":{"client_id":"x.example.com","client_secret":"s"}}'," "*70000):
+            path.write_text(body)
+            with self.assertRaises(e.Notice):
+                e.client_config(path)
+        path.write_text('{"installed":{"client_id":"1.apps.googleusercontent.com","client_secret":"s"}}')
+        self.assertEqual(e.client_config(path)["client_secret"],"s")
+
+    def test_session(self):
+        with patch.dict("os.environ",{"REQUESTS_CA_BUNDLE":"evil.pem"}),e.session() as s:
+            self.assertIs(s.merge_environment_settings("https://www.googleapis.com",{},None,None,None)["verify"],True)
+
+    def test_erase(self):
+        auth=e.protect(b'{"refresh_token":"token-1"}').hex()
+        for status,error,expected in ((200,"",True),(400,"invalid_token",True),(503,"",False)):
+            e.put(auth=auth)
+            with patch("requests.Session.post") as post:
+                post.return_value.status_code=status
+                post.return_value.json.return_value={"error":error}
+                self.assertEqual(e.erase(),expected)
+                self.assertEqual(post.call_args.kwargs["data"],{"token":"token-1"})
+            self.assertIsNone(e.get("auth"))
+
+    def test_remote_model(self):
+        with patch("requests.Session.post") as post:
+            post.return_value.status_code=200
+            post.return_value.json.return_value={"remote_host":"https://ollama.com"}
+            with self.assertRaises(e.Notice):
+                e.ask("alias","English","Demo","private","question")
+            self.assertEqual(post.call_count,1)
+            self.assertNotIn("private",str(post.call_args))
 
 if __name__=="__main__":
     unittest.main()

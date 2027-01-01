@@ -20,4 +20,4 @@ requests-oauthlib==2.0.0
 setuptools==84.2.1
 tzdata==2026.6
 urllib3==2.8.1
-pillow==12.2.0
+pillow==13.0.0
